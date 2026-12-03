@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Price Is Right – Presenter</title><link rel="stylesheet" href="/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
+<body class="pres"><main id="app"></main><script src="/common.js"></script><script>
+const url = location.origin + '/';
+function view(S) {
+  const g = S.game, n = S.teams.length, p = product(S), names = S.teams.map((t) => esc(t.name)).join(', ') || '…';
+  const prod = (extra) => `<h2 class="c m">Round ${g.round_no} of ${S.products.length}</h2><div class="card"><h1 class="big">${esc(p.name)}</h1>${p.image_url ? `<img class="p" src="${esc(p.image_url)}" alt="">` : ''}${extra}</div>`;
+  switch (g.phase) {
+    case 'lobby': return `<div class="card c"><h1 class="big">Scan to join the game! 🎄</h1><div id="qr" style="display:inline-block;background:#fff;padding:14px;border-radius:16px"></div><p>${esc(url)}</p><p><b>${n}</b> team${n == 1 ? '' : 's'} joined: ${names}</p></div>`;
+    case 'instructions': return `<h1 class="c">How to Play &amp; Official Rules</h1><div class="grid2"><div class="card"><h3>📱 1. Enter Your Guess</h3><p>Submit your team’s exact retail price guess for the mystery holiday item before bidding closes.</p></div><div class="card"><h3>🎯 2. Closest Without Going Over</h3><p>The closest guess without exceeding the retail price wins the round. Go over and you rank below everyone who stayed under.</p></div><div class="card"><h3>🥇 3. 15-to-1 Point Scoring</h3><p>Top guess receives 15 points, 2nd receives 14, scaling down. Ties share the points for their places.</p></div><div class="card"><h3>🎯 4. Spot On</h3><p>Guess the exact price and win an additional 10 points (shared if tied)!</p></div></div><div class="card c"><p><b style="color:var(--gold)">🏆 Grand Champion:</b> The team with the most points across all ${S.products.length} rounds wins the Grand Prize!</p></div>`;
+    case 'bidding': return prod(`<p class="c m">${g.bid_count} of ${n} bids in</p>`);
+    case 'locked': return prod(`<p class="c tw2"><b>Bidding is closed — here comes the price…</b></p>`);
+    case 'revealed': return `<h2 class="c m">Round ${g.round_no}</h2><div class="card c"><h1>${esc(p.name)}</h1>${p.image_url ? `<img class="p" src="${esc(p.image_url)}" alt="" style="max-height:30vh">` : ''}<div class="price" style="color:var(--gold);font-family:'Playfair Display',serif;font-weight:900">${money(g.revealed_price)}</div></div>`;
+    case 'results': return resultsTable(S);
+    case 'leaderboard': return boardTable(S);
+    case 'final': return podium(S);
+  }
+  return '';
+}
+connect((S) => { $('#app').innerHTML = view(S); const q = $('#qr'); if (q && !q.firstChild && window.QRCode) new QRCode(q, { text: url, width: Math.min(340, innerHeight * 0.45), height: Math.min(340, innerHeight * 0.45) }); });
+document.body.insertAdjacentHTML('beforeend', '<button class="g" id="fs" style="position:fixed;right:12px;bottom:12px;opacity:.5">⛶ Full screen</button>');
+$('#fs').onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
+document.addEventListener('fullscreenchange', () => ($('#fs').style.display = document.fullscreenElement ? 'none' : ''));
+</script></body></html>

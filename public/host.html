@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Price Is Right – Host</title><link rel="stylesheet" href="/style.css"></head>
+<body><main id="app"></main><script src="/common.js"></script><script>
+let pw = sessionStorage.getItem('pir_pw') || '', st = null, armed = null, msg = '', setupDone = false, timer = null;
+const call = (action, extra) => api('host', { action, ...extra }, pw);
+const LABEL = { lobby: 'Show instructions', instructions: 'Start round 1', bidding: 'Lock bids', locked: 'Reveal the price', revealed: 'Show team results', results: 'Show leaderboard' };
+function arm(k, fn) { if (armed === k) { armed = null; fn(); } else { armed = k; msg = 'Tap again to confirm.'; draw(); setTimeout(() => { if (armed === k) { armed = null; msg = ''; draw(); } }, 5000); } }
+async function run(action, extra) { try { await call(action, extra); msg = ''; } catch (e) { msg = e.message; } await refresh(); }
+async function refresh() { try { st = await call('state'); } catch (e) { if (/password/i.test(e.message)) { pw = ''; sessionStorage.removeItem('pir_pw'); st = null; clearInterval(timer); } msg = e.message; } draw(); }
+function login() { return `<div class="card c"><h2>Host login</h2><input id="pw" type="password" placeholder="Host password" autocomplete="current-password"><div class="err">${esc(msg)}</div><button id="go">Log in</button></div>`; }
+function setupHTML() {
+  const by = {}, pr = {}; st.products.forEach((p) => (by[p.round_no] = p)); st.prices.forEach((p) => (pr[p.round_no] = p.price));
+  return `<div class="card"><h2>Products (up to 10 rounds)</h2><p class="m">Fill rounds in order. Image: a path like /img/1.jpg (files in public/img) or any https image URL.</p><div class="grid">${Array.from({ length: 10 }, (_, i) => `<div class="card" style="margin:0"><h3>Round ${i + 1}</h3><input data-k="name" placeholder="Product name" value="${esc(by[i + 1]?.name)}"><input data-k="image_url" placeholder="Image path or URL" value="${esc(by[i + 1]?.image_url)}" style="margin-top:6px"><input data-k="price" type="number" step="0.01" min="0" placeholder="Price $" value="${esc(pr[i + 1])}" style="margin-top:6px"></div>`).join('')}</div><div class="c"><button id="save">💾 Save products</button></div></div>`;
+}
+function ctlHTML() {
+  const g = st.game, n = st.teams.length, bids = {}; st.bids.forEach((b) => (bids[b.team_id] = b.amount));
+  const price = (st.prices.find((p) => p.round_no === g.round_no) || {}).price, p = st.products.find((x) => x.round_no === g.round_no) || {};
+  const last = g.round_no >= st.products.length, nx = g.phase === 'leaderboard' ? (last ? 'Final results 🏆' : `Start round ${g.round_no + 1}`) : LABEL[g.phase];
+  return `<div class="card c"><h2>🎛️ Control panel</h2><p class="m">Show <b>/present</b> on the TV. Players join at <b>${esc(location.origin)}/</b></p><h1>${esc(g.phase)}${g.round_no ? ` · round ${g.round_no} of ${st.products.length}` : ''}</h1>${g.round_no && !['lobby', 'instructions'].includes(g.phase) ? `<p>${esc(p.name)}<br>🔒 Secret price: <b>${price != null ? money(price) : '—'}</b></p>` : ''}${nx ? `<button class="r" id="next" style="font-size:1.4rem;padding:18px 36px">${esc(nx)}</button>` : ''}<div class="err">${esc(msg)}</div></div>
+  <div class="card"><h3>Teams (${n}/15)${g.phase === 'bidding' ? ` — ${st.bids.length} of ${n} bids in` : ''}</h3>${n ? st.teams.map((t) => `<div class="row"><span>${bids[t.id] != null ? '✅' : '⏳'} ${esc(t.name)}</span><b>${bids[t.id] != null ? money(bids[t.id]) : ''}</b><button class="g" data-rm="${t.id}">✕</button></div>`).join('') : '<p class="m">No teams yet. Have players open the join link.</p>'}</div>
+  <div class="c"><button class="g" id="reset">${armed === 'reset' ? 'Tap again: restart game' : 'Restart game (keep teams)'}</button><button class="g" id="clear">${armed === 'clear' ? 'Tap again: remove everything' : 'Restart &amp; remove teams'}</button></div>`;
+}
+function draw() {
+  if (!pw || !st) { $('#app').innerHTML = login(); $('#go').onclick = async () => { pw = $('#pw').value; msg = ''; try { await call('login'); sessionStorage.setItem('pir_pw', pw); setupDone = false; await refresh(); timer = setInterval(refresh, 1500); } catch (e) { msg = e.message; pw = ''; draw(); } }; $('#pw').onkeydown = (e) => e.key === 'Enter' && $('#go').click(); return; }
+  if (!$('#ctl')) $('#app').innerHTML = '<div id="ctl"></div><div id="setup"></div>';
+  $('#ctl').innerHTML = ctlHTML();
+  if (!setupDone) { $('#setup').innerHTML = setupHTML(); setupDone = true; $('#save').onclick = async () => { const items = [...document.querySelectorAll('#setup .grid>.card')].map((c) => Object.fromEntries([...c.querySelectorAll('input')].map((i) => [i.dataset.k, i.value]))); try { await call('saveProducts', { items }); msg = 'Products saved ✔'; setupDone = false; } catch (e) { msg = e.message; } await refresh(); }; }
+  if ($('#next')) $('#next').onclick = () => run('next');
+  $('#reset').onclick = () => arm('reset', () => run('reset'));
+  $('#clear').onclick = () => arm('clear', () => run('reset', { clearTeams: true }));
+  document.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => run('removeTeam', { id: b.dataset.rm })));
+}
+document.addEventListener('keydown', (e) => { if ((e.key === 'ArrowRight' || e.key === ' ') && st && $('#next') && !/INPUT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); run('next'); } });
+if (pw) { refresh().then(() => (timer = setInterval(refresh, 1500))); } else draw();
+</script></body></html>

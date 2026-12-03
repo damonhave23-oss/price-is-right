@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Price Is Right – Play</title><link rel="stylesheet" href="/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
+<body><main id="app"></main><script src="/common.js"></script><script>
+const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let lastKey = null, me = ls('pir_me'), S = null, err = '', busy = false, nameDraft = '', bidDraft = '';
+const key = () => `${S.game.epoch}_${S.game.round_no}`;
+const mybid = () => (ls('pir_bids') || {})[key()];
+async function join() { busy = true; err = ''; render(); try { me = await api('join', { name: nameDraft }); ls('pir_me', me); } catch (e) { err = e.message; } busy = false; render(); }
+async function bid() { busy = true; err = ''; render(); const bids = ls('pir_bids') || {}; try { const r = await api('bid', { team_id: me.id, token: me.token, amount: bidDraft }); bids[key()] = r.amount; ls('pir_bids', bids); } catch (e) { err = e.message; if (/already/.test(e.message)) { bids[key()] = true; ls('pir_bids', bids); } } busy = false; render(); }
+function render(s) {
+  if (s) S = s; if (!S) return;
+  S.me = me && me.id; const g = S.game, p = product(S);
+  if (lastKey !== key()) { lastKey = key(); bidDraft = ''; err = ''; }
+  if (me && S.teams.length && !S.teams.find((t) => t.id === me.id)) { me = null; ls('pir_me', null); }
+  let h;
+  if (!me) h = `<div class="card c"><h2>Join the game! 🎄</h2><input id="n" maxlength="24" placeholder="Your team name" value="${esc(nameDraft)}" autocomplete="off"><div class="err">${esc(err)}</div><button id="j" ${busy ? 'disabled' : ''}>Join</button></div>`;
+  else {
+    const head = `<p class="c m">Team: <b>${esc(me.name)}</b></p>`, mine = S.results.find((r) => r.round_no === g.round_no && r.team_id === me.id), b = board(S).find((x) => x.id === me.id);
+    switch (g.phase) {
+      case 'bidding': { const m = mybid(); h = head + `<div class="card c"><h3>Round ${g.round_no}</h3><h2>${esc(p.name)}</h2>${p.image_url ? `<img class="p" src="${esc(p.image_url)}" alt="">` : ''}${m ? `<p>✅ Bid locked in${m === true ? '' : ': <b>' + money(m) + '</b>'}</p>` : `<input id="b" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your price guess ($)" value="${esc(bidDraft)}"><p class="m">One bid per round, and it can’t be changed.</p><div class="err">${esc(err)}</div><button id="s" ${busy ? 'disabled' : ''}>Lock in my bid</button>`}</div>`; break; }
+      case 'locked': h = head + `<div class="card c"><h2>Bids are locked 🔒</h2><p>Watch the big screen!</p></div>`; break;
+      case 'revealed': h = head + `<div class="card c"><h3>The price is…</h3><div class="big">${money(g.revealed_price)}</div></div>`; break;
+      case 'results': h = head + `<div class="card c">${mine && mine.bid != null ? `<h2>You guessed ${money(mine.bid)}</h2><p>Actual: <b>${money(g.revealed_price)}</b></p><h1>Place #${mine.place} · +${Number(mine.points)} pts</h1>` : `<h2>No bid this round</h2>`}</div>`; break;
+      case 'leaderboard': h = head + boardTable(S); break;
+      case 'final': h = head + `<div class="card c"><h1>Game over!</h1><h2>You finished #${b ? b.rank : '—'} with ${b ? b.total : 0} pts</h2></div>` + podium(S); break;
+      default: h = head + `<div class="card c"><h2>You’re in! 🎅</h2><p>Waiting for the host to start…</p></div>`;
+    }
+  }
+  const a = document.activeElement && document.activeElement.id, pos = a ? document.activeElement.selectionStart : 0;
+  $('#app').innerHTML = h;
+  if ($('#j')) $('#j').onclick = join; if ($('#s')) $('#s').onclick = bid;
+  if ($('#n')) $('#n').oninput = (e) => (nameDraft = e.target.value); if ($('#b')) $('#b').oninput = (e) => (bidDraft = e.target.value);
+  if ($('#n')) $('#n').onkeydown = (e) => e.key === 'Enter' && join(); if ($('#b')) $('#b').onkeydown = (e) => e.key === 'Enter' && bid();
+  if (a && $('#' + a)) { $('#' + a).focus(); try { $('#' + a).setSelectionRange(pos, pos); } catch (e) {} }
+}
+connect(render);
+</script></body></html>
