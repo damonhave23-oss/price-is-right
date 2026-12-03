@@ -20,7 +20,7 @@ function ctlHTML() {
   <div class="c"><button class="g" id="reset">${armed === 'reset' ? 'Tap again: restart game' : 'Restart game (keep teams)'}</button><button class="g" id="clear">${armed === 'clear' ? 'Tap again: remove everything' : 'Restart &amp; remove teams'}</button></div>`;
 }
 function draw() {
-  if (!pw || !st) { $('#app').innerHTML = login(); $('#go').onclick = async () => { pw = $('#pw').value; msg = ''; try { await call('login'); sessionStorage.setItem('pir_pw', pw); setupDone = false; await refresh(); timer = setInterval(refresh, 1500); } catch (e) { msg = e.message; pw = ''; draw(); } }; $('#pw').onkeydown = (e) => e.key === 'Enter' && $('#go').click(); return; }
+  if (!pw || !st) { $('#app').innerHTML = login(); $('#go').onclick = async () => { pw = $('#pw').value; msg = ''; try { await call('login'); sessionStorage.setItem('pir_pw', pw); setupDone = false; await refresh(); timer = setInterval(refresh, 1500); } catch (e) { msg = e.message; pw = ''; draw(); } }; $('#pw').onkeydown = (e) => { if (e.key === 'Enter') $('#go').click(); }; return; }
   if (!$('#ctl')) $('#app').innerHTML = '<div id="ctl"></div><div id="setup"></div>';
   $('#ctl').innerHTML = ctlHTML();
   if (!setupDone) { $('#setup').innerHTML = setupHTML(); setupDone = true; $('#save').onclick = async () => { const items = [...document.querySelectorAll('#setup .grid>.card')].map((c) => Object.fromEntries([...c.querySelectorAll('input')].map((i) => [i.dataset.k, i.value]))); try { await call('saveProducts', { items }); msg = 'Products saved ✔'; setupDone = false; } catch (e) { msg = e.message; } await refresh(); }; }

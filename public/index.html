@@ -30,7 +30,7 @@ function render(s) {
   $('#app').innerHTML = h;
   if ($('#j')) $('#j').onclick = join; if ($('#s')) $('#s').onclick = bid;
   if ($('#n')) $('#n').oninput = (e) => (nameDraft = e.target.value); if ($('#b')) $('#b').oninput = (e) => (bidDraft = e.target.value);
-  if ($('#n')) $('#n').onkeydown = (e) => e.key === 'Enter' && join(); if ($('#b')) $('#b').onkeydown = (e) => e.key === 'Enter' && bid();
+  if ($('#n')) $('#n').onkeydown = (e) => { if (e.key === 'Enter') join(); }; if ($('#b')) $('#b').onkeydown = (e) => { if (e.key === 'Enter') bid(); };
   if (a && $('#' + a)) { $('#' + a).focus(); try { $('#' + a).setSelectionRange(pos, pos); } catch (e) {} }
 }
 connect(render);
