@@ -17,14 +17,21 @@ async function connect(onChange) {
   const cfg = await (await fetch('/api/config')).json();
   const sb = supabase.createClient(cfg.url, cfg.anon);
   const S = { game: {}, teams: [], products: [], results: [] };
+  const banner = (m) => { let e = document.getElementById('loaderr'); if (!m) { if (e) e.remove(); return; } if (!e) { e = document.createElement('div'); e.id = 'loaderr'; e.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:50;background:#9c1c2c;color:#fff;padding:10px 14px;font-weight:700;text-align:center'; document.body.appendChild(e); } e.textContent = m; };
   const load = async () => {
-    const [g, t, p, r] = await Promise.all([sb.from('game').select('*').eq('id', 1).single(), sb.from('teams').select('id,name').order('created_at'), sb.from('products').select('*').order('round_no'), sb.from('results').select('*')]);
-    S.game = g.data || {}; S.teams = t.data || []; S.products = p.data || []; S.results = r.data || []; onChange(S);
+    try {
+      const rs = await Promise.all([sb.from('game').select('*').eq('id', 1).single(), sb.from('teams').select('id,name').order('created_at'), sb.from('products').select('*').order('round_no'), sb.from('results').select('*')]);
+      const bad = rs.find((x) => x.error);
+      banner(bad ? 'Can’t read game data: ' + bad.error.message : '');
+      const [g, t, p, r] = rs;
+      if (!bad) { S.game = g.data || {}; S.teams = t.data || []; S.products = p.data || []; S.results = r.data || []; }
+      onChange(S);
+    } catch (e) { banner('Connection problem: ' + (e.message || e)); }
   };
   let tm; const sched = () => { clearTimeout(tm); tm = setTimeout(load, 150); };
   await load();
   sb.channel('pir').on('postgres_changes', { event: '*', schema: 'public' }, sched).subscribe();
-  setInterval(load, 5000);
+  setInterval(load, 2000);
   return S;
 }
 const product = (S) => S.products.find((x) => x.round_no === S.game.round_no) || { name: '', image_url: '' };
