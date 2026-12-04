@@ -15,7 +15,7 @@ function render(s) {
   let h;
   if (!me) h = `<div class="card c"><h2>Join the game! 🎄</h2><input id="n" maxlength="24" placeholder="Your team name" value="${esc(nameDraft)}" autocomplete="off"><div class="err">${esc(err)}</div><button id="j" ${busy ? 'disabled' : ''}>Join</button></div>`;
   else {
-    const head = `<p class="c m">Team: <b>${esc(me.name)}</b></p>`, mine = S.results.find((r) => r.round_no === g.round_no && r.team_id === me.id), b = board(S).find((x) => x.id === me.id);
+    const head = `<p class="c m">Team: <b>${esc(me.name)}</b> · <a href="#" id="sw" style="color:var(--gold)">not you? switch team</a></p>`, mine = S.results.find((r) => r.round_no === g.round_no && r.team_id === me.id), b = board(S).find((x) => x.id === me.id);
     switch (g.phase) {
       case 'bidding': { const m = mybid(); h = head + `<div class="card c"><h3>Round ${g.round_no}</h3><h2>${esc(p.name)}</h2>${p.image_url ? `<img class="p" src="${esc(p.image_url)}" alt="">` : ''}${m ? `<p>✅ Bid locked in${m === true ? '' : ': <b>' + money(m) + '</b>'}</p>` : `<input id="b" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your price guess ($)" value="${esc(bidDraft)}"><p class="m">One bid per round, and it can’t be changed.</p><div class="err">${esc(err)}</div><button id="s" ${busy ? 'disabled' : ''}>Lock in my bid</button>`}</div>`; break; }
       case 'locked': h = head + `<div class="card c"><h2>Bids are locked 🔒</h2><p>Watch the big screen!</p></div>`; break;
@@ -28,7 +28,7 @@ function render(s) {
   }
   const a = document.activeElement && document.activeElement.id, pos = a ? document.activeElement.selectionStart : 0;
   $('#app').innerHTML = h;
-  if ($('#j')) $('#j').onclick = join; if ($('#s')) $('#s').onclick = bid;
+  if ($('#j')) $('#j').onclick = join; if ($('#sw')) $('#sw').onclick = (e) => { e.preventDefault(); me = null; ls('pir_me', null); render(); }; if ($('#s')) $('#s').onclick = bid;
   if ($('#n')) $('#n').oninput = (e) => (nameDraft = e.target.value); if ($('#b')) $('#b').oninput = (e) => (bidDraft = e.target.value);
   if ($('#n')) $('#n').onkeydown = (e) => { if (e.key === 'Enter') join(); }; if ($('#b')) $('#b').onkeydown = (e) => { if (e.key === 'Enter') bid(); };
   if (a && $('#' + a)) { $('#' + a).focus(); try { $('#' + a).setSelectionRange(pos, pos); } catch (e) {} }
